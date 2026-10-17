@@ -113,7 +113,11 @@ func WithParser[T any](parse func(string) (T, error)) Option {
 		}
 		s.parsers[rt] = func(v string) (reflect.Value, error) {
 			out, err := parse(v)
-			return reflect.ValueOf(out), err
+			rv := reflect.ValueOf(out)
+			if !rv.IsValid() {
+				rv = reflect.Zero(rt)
+			}
+			return rv, err
 		}
 	}
 }
@@ -131,6 +135,9 @@ func WithEncoder[T any](encode func(T) (string, error)) Option {
 			s.encoders = make(map[reflect.Type]func(reflect.Value) (string, error))
 		}
 		s.encoders[rt] = func(rv reflect.Value) (string, error) {
+			for rv.Type() != rt && rv.Kind() == reflect.Pointer {
+				rv = rv.Elem()
+			}
 			return encode(rv.Interface().(T))
 		}
 	}

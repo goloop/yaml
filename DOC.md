@@ -554,3 +554,7 @@ Refused with a descriptive error, rather than half-implemented:
 - custom and application tags, and `!!binary`;
 - complex (non-scalar) mapping keys, including the `?` form;
 - comment and formatting preservation.
+
+## Release v1.0.1
+
+Handle recursive values, custom converters, and float32 overflow safely.

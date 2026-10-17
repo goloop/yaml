@@ -1,4 +1,4 @@
-[![deps.dev](https://img.shields.io/badge/deps.dev-insights-4c8dbc)](https://deps.dev/go/github.com%2Fgoloop%2Fyaml) [![Go Reference](https://pkg.go.dev/badge/github.com/goloop/yaml.svg)](https://pkg.go.dev/github.com/goloop/yaml) [![License](https://img.shields.io/badge/license-MIT-brightgreen?style=flat)](https://github.com/goloop/yaml/blob/master/LICENSE) [![Stay with Ukraine](https://img.shields.io/static/v1?label=Stay%20with&message=Ukraine%20♥&color=ffD700&labelColor=0057B8&style=flat)](https://u24.gov.ua/)
+[![deps.dev](https://img.shields.io/badge/deps.dev-insights-4c8dbc)](https://deps.dev/go/github.com%2Fgoloop%2Fyaml) [![Go Reference](https://pkg.go.dev/badge/github.com/goloop/yaml.svg)](https://pkg.go.dev/github.com/goloop/yaml) [![License](https://img.shields.io/badge/license-MIT-brightgreen?style=flat)](https://github.com/goloop/yaml/blob/v1/LICENSE) [![Stay with Ukraine](https://img.shields.io/static/v1?label=Stay%20with&message=Ukraine%20♥&color=ffD700&labelColor=0057B8&style=flat)](https://u24.gov.ua/)
 
 # yaml
 
@@ -135,3 +135,7 @@ Full reference: **[DOC.md](DOC.md)**. Ukrainian: **[DOC.UK.md](DOC.UK.md)**.
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Release v1.0.1
+
+Handle recursive values, custom converters, and float32 overflow safely.

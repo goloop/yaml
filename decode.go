@@ -3,6 +3,7 @@ package yaml
 import (
 	"encoding"
 	"fmt"
+	"math"
 	"reflect"
 	"sort"
 	"strings"
@@ -243,6 +244,9 @@ func (d *decoder) scalar(n *node, v reflect.Value, layout string) error {
 	case reflect.Float32, reflect.Float64:
 		switch f := val.(type) {
 		case float64:
+			if !math.IsInf(f, 0) && v.OverflowFloat(f) {
+				return typeErr(n.line, "%g overflows %s", f, v.Type())
+			}
 			v.SetFloat(f)
 			return nil
 		case int64:
@@ -556,9 +560,15 @@ func cachedFields(t reflect.Type) (*fields, error) {
 // rather than a feature.
 func typeFields(t reflect.Type) (*fields, error) {
 	var found []field
+	visiting := make(map[reflect.Type]bool)
 	var walk func(t reflect.Type, index []int, depth int) error
 
 	walk = func(t reflect.Type, index []int, depth int) error {
+		if visiting[t] {
+			return nil
+		}
+		visiting[t] = true
+		defer delete(visiting, t)
 		for i := 0; i < t.NumField(); i++ {
 			sf := t.Field(i)
 			tag := sf.Tag.Get("yaml")

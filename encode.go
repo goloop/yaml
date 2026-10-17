@@ -35,7 +35,11 @@ type encoder struct {
 // is the value to write.
 func (e *encoder) prepare(v reflect.Value) (reflect.Value, error) {
 	for hops := 0; hops <= maxMarshalerHops; hops++ {
-		v = deref(v)
+		var err error
+		v, err = deref(v)
+		if err != nil {
+			return reflect.Value{}, err
+		}
 		if !v.IsValid() {
 			return v, nil
 		}
@@ -223,27 +227,28 @@ func (e *encoder) writeSeq(v reflect.Value, indent int, layout string) error {
 // deref follows pointers and interfaces down to the value that carries
 // the content. A nil anywhere along the way stops it, so the caller sees
 // an invalid value and writes a null.
-func deref(v reflect.Value) reflect.Value {
-	for {
+func deref(v reflect.Value) (reflect.Value, error) {
+	for hops := 0; hops <= maxDepth; hops++ {
 		switch v.Kind() {
 		case reflect.Pointer:
 			if v.IsNil() {
-				return reflect.Value{}
+				return reflect.Value{}, nil
 			}
 			// A pointer that marshals itself is the value.
 			if isTextMarshaler(v) || isMarshaler(v) {
-				return v
+				return v, nil
 			}
 			v = v.Elem()
 		case reflect.Interface:
 			if v.IsNil() {
-				return reflect.Value{}
+				return reflect.Value{}, nil
 			}
 			v = v.Elem()
 		default:
-			return v
+			return v, nil
 		}
 	}
+	return reflect.Value{}, fmt.Errorf("yaml: cyclic or excessively deep pointer chain")
 }
 
 func isTextMarshaler(v reflect.Value) bool {
@@ -370,7 +375,11 @@ func emptyCollection(v reflect.Value) (bool, string) {
 // keyText renders a map key. Keys are scalars, so anything a scalar can
 // be is allowed, but a collection key is not representable here.
 func (e *encoder) keyText(k reflect.Value) (string, error) {
-	txt, ok, err := e.scalarText(deref(k), "")
+	v, err := deref(k)
+	if err != nil {
+		return "", err
+	}
+	txt, ok, err := e.scalarText(v, "")
 	if err != nil {
 		return "", err
 	}
