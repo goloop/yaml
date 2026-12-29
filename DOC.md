@@ -460,7 +460,11 @@ breaks), and an explicit indentation digit.
 
 Inside a folded scalar, a more-indented line keeps its own layout: the
 breaks around it are not folded away. A blank line adds a break of its
-own.
+own, before the first line of text as well as between lines.
+
+In a double-quoted scalar two `\u` escapes that form a surrogate pair are
+one character, so a JSON document reads the way `encoding/json` reads it.
+Half a pair becomes U+FFFD.
 
 ## Anchors, aliases and merge keys
 

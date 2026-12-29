@@ -1,7 +1,9 @@
 package yaml
 
 import (
+	"strconv"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -469,6 +471,18 @@ func cutQuoted(s string, line int) (val, rest string, err error) {
 	return "", "", syntaxErr(line, "unterminated double-quoted scalar")
 }
 
+// lowSurrogate reads a \uXXXX escape at the start of s.
+func lowSurrogate(s string) (rune, bool) {
+	if len(s) < 6 || s[0] != '\\' || s[1] != 'u' {
+		return 0, false
+	}
+	v, err := strconv.ParseUint(s[2:6], 16, 32)
+	if err != nil {
+		return 0, false
+	}
+	return rune(v), true
+}
+
 // unescape decodes one backslash escape at the start of s and returns
 // the replacement plus the number of input bytes consumed.
 func unescape(s string, line int) (string, int, error) {
@@ -529,6 +543,16 @@ func unescape(s string, line int) (string, int, error) {
 				return "", 0, syntaxErr(line, "invalid \\%c escape", s[1])
 			}
 			r = r<<4 | rune(d)
+		}
+
+		// Two \u escapes may spell one character as a surrogate pair,
+		// the way JSON writes anything outside the basic plane.
+		if s[1] == 'u' && utf16.IsSurrogate(r) {
+			if low, ok := lowSurrogate(s[2+width:]); ok {
+				if pair := utf16.DecodeRune(r, low); pair != utf8.RuneError {
+					return string(pair), 2 * (2 + width), nil
+				}
+			}
 		}
 		return string(r), 2 + width, nil
 	}
@@ -984,20 +1008,21 @@ func assembleBlock(lines []string, folded bool) string {
 		return strings.Join(lines, "\n") + suffixNL(lines)
 	}
 
+	// Blank lines are never folded away, the ones before the first line
+	// of text included: each is a line break of the value.
 	var b strings.Builder
 	first := true
 	prevIndented := false
 	blanks := 0
 	for _, l := range lines {
 		if strings.TrimSpace(l) == "" {
-			if !first {
-				blanks++
-			}
+			blanks++
 			continue
 		}
 		indented := l[0] == ' ' || l[0] == '\t'
 		if first {
 			first = false
+			b.WriteString(strings.Repeat("\n", blanks))
 		} else {
 			b.WriteString(foldBreak(blanks, prevIndented, indented))
 		}
