@@ -105,3 +105,44 @@ func TestJSONDocumentsReadAlike(t *testing.T) {
 		}
 	}
 }
+
+// The last line of a document may end without a line break, and then the
+// value has none to keep. A line of white space is empty only up to the
+// indentation of the scalar; what follows the indentation is text.
+func TestBlockScalarEndAndWhiteSpace(t *testing.T) {
+	for _, c := range []struct{ src, want string }{
+		{"a: >\n\n  x", "\nx"},
+		{"a: >\n\n  x\n", "\nx\n"},
+		{"a: >+\n\n  x", "\nx"},
+		{"a: >2\n    \n  x\n", "  \nx\n"},
+		{"a: |\n  x", "x"},
+		{"a: |\n  x\n", "x\n"},
+		{"a: |+\n  x\n\n", "x\n\n"},
+		{"a: |+\n  x\n", "x\n"},
+		{"a: |-\n  x", "x"},
+		{"a: >-\n  x\n\nb: 1\n", "x"},
+		{"a: >\n  x\nb: 1", "x\n"},
+		{"a: |\n  x\n    \nb: 1\n", "x\n  \n"},
+		{"a: |\n  x\n    \n", "x\n  \n"},
+		{"a: |\n  x\n    ", "x\n  "},
+		{"a: >\n  x\n    \n  y\n", "x\n  \ny\n"},
+		{"a: |+\n  x\n  ", "x\n"},
+		{"a: |\n  x\n\n", "x\n"},
+		{"a: |+\n  x\n\n\n", "x\n\n\n"},
+		{"a: >\n  x\n  y", "x y"},
+		{"a: |2\n    \n  x\n", "  \nx\n"},
+		{"a: |\n  x\n \nb: 1\n", "x\n"},
+		{"a: |\n  \t\n  x\n", "\t\nx\n"},
+		{"a: >+\n\n", "\n"},
+		{"a: |+\n\n\n", "\n\n"},
+	} {
+		var got map[string]any
+		if err := UnmarshalString(c.src, &got); err != nil {
+			t.Errorf("%q: %v", c.src, err)
+			continue
+		}
+		if s, _ := got["a"].(string); s != c.want {
+			t.Errorf("%q: got %q, want %q", c.src, s, c.want)
+		}
+	}
+}

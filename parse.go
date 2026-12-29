@@ -52,6 +52,9 @@ type parser struct {
 	li      int // current line index
 	anchors map[string]*node
 	depth   int
+	// open is set when the document does not end with a line break: its
+	// last line is then a line without one.
+	open bool
 }
 
 // parse turns a document into a node tree. A nil root with a nil error
@@ -79,6 +82,7 @@ func parse(data []byte) (*node, error) {
 		src = src[:n-1]
 	}
 	p := &parser{src: src, anchors: map[string]*node{}}
+	p.open = text != "" && !strings.HasSuffix(text, "\n")
 
 	p.skipBlank()
 	if p.eof() {
@@ -962,7 +966,13 @@ func (p *parser) parseBlockScalar(col, base int, rest string) (*node, error) {
 	for !p.eof() {
 		l := p.cur()
 		if strings.TrimSpace(l) == "" {
-			lines = append(lines, "")
+			// A line of nothing but white space is empty up to the
+			// indentation. What it holds past the indentation is text.
+			if indent >= 0 && len(l) > indent && strings.Trim(l[:indent], " ") == "" {
+				lines = append(lines, l[indent:])
+			} else {
+				lines = append(lines, "")
+			}
 			p.li++
 			continue
 		}
@@ -975,6 +985,14 @@ func (p *parser) parseBlockScalar(col, base int, rest string) (*node, error) {
 				break
 			}
 			indent = c
+			// The lines of white space met before the indentation was
+			// known are measured against it now.
+			for i := range lines {
+				raw := p.src[p.li-len(lines)+i]
+				if len(raw) > indent && strings.Trim(raw[:indent], " ") == "" {
+					lines[i] = raw[indent:]
+				}
+			}
 		}
 		if c < indent {
 			if c <= base {
@@ -985,17 +1003,24 @@ func (p *parser) parseBlockScalar(col, base int, rest string) (*node, error) {
 		lines = append(lines, l[indent:])
 		p.li++
 	}
-	// Trailing blank lines beyond the content belong to chomping.
 	content := assembleBlock(lines, folded)
+	// The lines were joined as if each ended with a break. The last line
+	// of a document that ends without one has none to give.
+	if p.open && p.eof() && len(lines) > 0 {
+		content = strings.TrimSuffix(content, "\n")
+	}
+	// Trailing blank lines beyond the content belong to chomping.
 	switch chomp {
 	case '-':
 		content = strings.TrimRight(content, "\n")
 	case '+':
 		// keep as is
 	default:
-		content = strings.TrimRight(content, "\n")
-		if content != "" {
-			content += "\n"
+		// The final break is kept when there is one.
+		if text := strings.TrimRight(content, "\n"); text == "" {
+			content = ""
+		} else if len(text) < len(content) {
+			content = text + "\n"
 		}
 	}
 	n.value = content
@@ -1015,7 +1040,7 @@ func assembleBlock(lines []string, folded bool) string {
 	prevIndented := false
 	blanks := 0
 	for _, l := range lines {
-		if strings.TrimSpace(l) == "" {
+		if l == "" {
 			blanks++
 			continue
 		}
