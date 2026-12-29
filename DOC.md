@@ -458,6 +458,11 @@ separation, so `key:<tab>value` and `-<tab>item` both read as expected.
 chomping indicators `-` (strip the final break) and `+` (keep all trailing
 breaks), and an explicit indentation digit.
 
+Only spaces count towards the indentation. A tab or a non-breaking space
+after it belongs to the value, even on a line by itself. Without an
+explicit digit, leading blank lines may contain at most as many spaces
+as the indentation of the first line of text.
+
 Inside a folded scalar, a more-indented line keeps its own layout: the
 breaks around it are not folded away. A blank line adds a break of its
 own, before the first line of text as well as between lines.

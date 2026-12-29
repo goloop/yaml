@@ -150,7 +150,7 @@ func (p *parser) line() int   { return p.li + 1 }
 // skipBlank advances past blank and comment-only lines.
 func (p *parser) skipBlank() {
 	for !p.eof() {
-		t := strings.TrimSpace(p.cur())
+		t := strings.TrimLeft(p.cur(), " \t")
 		if t == "" || strings.HasPrefix(t, "#") {
 			p.li++
 			continue
@@ -954,51 +954,43 @@ func (p *parser) parseBlockScalar(col, base int, rest string) (*node, error) {
 	}
 	p.li++
 
+	base = max(0, base)
 	indent := -1
 	if explicit > 0 {
 		indent = base + explicit
-		if base < 0 {
-			indent = explicit
-		}
 	}
 
 	var lines []string
+	// With no explicit indicator the first content line must be at
+	// least as wide as each of the blank lines before it.
+	leading := 0
 	for !p.eof() {
 		l := p.cur()
-		if strings.TrimSpace(l) == "" {
-			// A line of nothing but white space is empty up to the
-			// indentation. What it holds past the indentation is text.
-			if indent >= 0 && len(l) > indent && strings.Trim(l[:indent], " ") == "" {
-				lines = append(lines, l[indent:])
-			} else {
-				lines = append(lines, "")
+		// Only spaces count towards indentation. A tab or a non-breaking
+		// space can be the first (or only) character of the content.
+		c := len(l) - len(strings.TrimLeft(l, " "))
+		if c == len(l) && (indent < 0 || c <= indent) {
+			if indent < 0 {
+				leading = max(leading, c)
 			}
+			lines = append(lines, "")
 			p.li++
 			continue
 		}
-		c, err := indentOf(l, p.line())
-		if err != nil {
-			return nil, err
-		}
-		if indent < 0 {
-			if c <= base {
+		if c <= base || c < max(indent, leading) {
+			if l[c] == '\t' {
+				return nil, syntaxErr(p.line(), "tab characters are not allowed in indentation")
+			}
+			if c <= base || l[c] == '#' {
 				break
 			}
-			indent = c
-			// The lines of white space met before the indentation was
-			// known are measured against it now.
-			for i := range lines {
-				raw := p.src[p.li-len(lines)+i]
-				if len(raw) > indent && strings.Trim(raw[:indent], " ") == "" {
-					lines[i] = raw[indent:]
-				}
-			}
-		}
-		if c < indent {
-			if c <= base {
-				break
+			if indent < 0 {
+				return nil, syntaxErr(p.line(), "leading blank line exceeds block scalar indentation")
 			}
 			return nil, syntaxErr(p.line(), "invalid indentation in block scalar")
+		}
+		if indent < 0 {
+			indent = c
 		}
 		lines = append(lines, l[indent:])
 		p.li++

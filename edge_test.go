@@ -133,6 +133,18 @@ func TestBlockScalarEndAndWhiteSpace(t *testing.T) {
 		{"a: |2\n    \n  x\n", "  \nx\n"},
 		{"a: |\n  x\n \nb: 1\n", "x\n"},
 		{"a: |\n  \t\n  x\n", "\t\nx\n"},
+		{"a: |\n  \t\n", "\t\n"},
+		{"a: |2\n  \t\n", "\t\n"},
+		{"a: |\n  \u00a0\n", "\u00a0\n"},
+		{"a: >\n  \u00a0\n  x\n", "\u00a0 x\n"},
+		{"a: |\n  \tx\n", "\tx\n"},
+		{"a: |2\n  \tx\n", "\tx\n"},
+		{"a: >2\n  \tx\n  y\n", "\tx\ny\n"},
+		{"a: |2-\n  x\n  \ty\nb: 1", "x\n\ty"},
+		{"a: >\n \n  \t\n  x\n", "\n\t\nx\n"},
+		{"a: |2\n  x\n # end\nb: 1\n", "x\n"},
+		{"a: |+\n    \n  # end\nb: 1\n", "\n"},
+		{"a: |2\n  x\n # end\n  \t\nb: 1\n", "x\n"},
 		{"a: >+\n\n", "\n"},
 		{"a: |+\n\n\n", "\n\n"},
 	} {
@@ -143,6 +155,23 @@ func TestBlockScalarEndAndWhiteSpace(t *testing.T) {
 		}
 		if s, _ := got["a"].(string); s != c.want {
 			t.Errorf("%q: got %q, want %q", c.src, s, c.want)
+		}
+	}
+}
+
+func TestBlockScalarInvalidIndent(t *testing.T) {
+	for _, src := range []string{
+		"a: |\n    \n  x\n",
+		"a: >\n   \n \n  x\n",
+		"a: |\n\t\n",
+		"a: |2\n \t\n",
+		"a: >2\n \tx\n",
+		"a: |\n  x\n \ty\n",
+		"a: |\n  x\n\u00a0\n",
+	} {
+		var got map[string]any
+		if err := UnmarshalString(src, &got); err == nil {
+			t.Errorf("%q: expected an indentation error, got %v", src, got)
 		}
 	}
 }
