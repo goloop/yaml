@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.5] - 2026-12-31
+
+Marshal leaves out the fields of a nil embedded pointer, as encoding/json does. It failed for a struct passed by value and allocated the pointer in the caller's struct passed by pointer. The key `<<` and text with U+FEFF are quoted, so the written document reads back. An integer above the range of int64 decodes into uint64.
+
 ## [1.0.4] - 2026-12-29
 
 Keep tabs and non-breaking spaces after the indentation of a block scalar. When the first content line sets the indentation, reject wider blank lines before it. A less indented comment can end a block with an explicit indentation.

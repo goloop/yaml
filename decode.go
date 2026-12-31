@@ -230,7 +230,17 @@ func (d *decoder) scalar(n *node, v reflect.Value, layout string) error {
 		reflect.Uint64, reflect.Uintptr:
 		i, ok := val.(int64)
 		if !ok {
-			return d.typeErr(n, v.Type(), kind.String())
+			// The upper half of uint64 does not fit the int64 that an
+			// untyped integer resolves to.
+			u, ok := largeUint(n)
+			if !ok {
+				return d.typeErr(n, v.Type(), kind.String())
+			}
+			if v.OverflowUint(u) {
+				return typeErr(n.line, "%d overflows %s", u, v.Type())
+			}
+			v.SetUint(u)
+			return nil
 		}
 		if i < 0 {
 			return typeErr(n.line, "%d is negative, %s is not", i, v.Type())
@@ -468,6 +478,21 @@ func mergeSources(m *node) ([]*node, error) {
 	}
 	return nil, syntaxErr(m.line,
 		"a merge key takes a mapping or a sequence of mappings")
+}
+
+// readField walks to a nested field without changing v. It reports false for
+// a field behind a nil embedded pointer: there is no value to read.
+func readField(v reflect.Value, index []int) (reflect.Value, bool) {
+	for i, x := range index {
+		if i > 0 && v.Kind() == reflect.Pointer {
+			if v.IsNil() {
+				return reflect.Value{}, false
+			}
+			v = v.Elem()
+		}
+		v = v.Field(x)
+	}
+	return v, true
 }
 
 // fieldByIndex walks to a nested field, allocating the pointers to

@@ -203,6 +203,22 @@ func intShape(s string) bool {
 	return onlyDigits(body, base)
 }
 
+// largeUint reads a plain integer above the range of int64.
+func largeUint(n *node) (uint64, bool) {
+	if n.style != stylePlain || n.tag != "" || !intShape(n.value) {
+		return 0, false
+	}
+	body, base := strings.TrimPrefix(n.value, "+"), 10
+	switch {
+	case strings.HasPrefix(body, "0x"), strings.HasPrefix(body, "0X"):
+		base, body = 16, body[2:]
+	case strings.HasPrefix(body, "0o"), strings.HasPrefix(body, "0O"):
+		base, body = 8, body[2:]
+	}
+	u, err := strconv.ParseUint(body, base, 64)
+	return u, err == nil
+}
+
 func parseInt(s string) (int64, error) {
 	sign := ""
 	body := s

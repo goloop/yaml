@@ -180,9 +180,9 @@ func (e *encoder) writeStruct(v reflect.Value, indent int) error {
 	written := 0
 	for i := range fs.list {
 		f := &fs.list[i]
-		fv, err := fieldByIndex(v, f.index)
-		if err != nil {
-			return err
+		fv, ok := readField(v, f.index)
+		if !ok {
+			continue
 		}
 		if f.omitEmpty && isEmptyValue(fv) {
 			continue
@@ -462,9 +462,10 @@ func needsQuotes(s string) bool {
 		return true
 	}
 	// These stay strings under the core schema, but enough readers treat
-	// them as booleans that writing them bare invites disagreement.
+	// them as booleans that writing them bare invites disagreement. A bare
+	// "<<" is a merge key.
 	switch strings.ToLower(s) {
-	case "yes", "no", "on", "off", "y", "n":
+	case "yes", "no", "on", "off", "y", "n", "<<":
 		return true
 	}
 	if strings.TrimSpace(s) != s {
@@ -504,9 +505,11 @@ func needsQuotes(s string) bool {
 // breaksLine reports characters that a reader may treat as ending the
 // line. The ASCII controls are obvious; U+0085, U+2028 and U+2029 are
 // not, and a reader that honours them would see a one-line scalar as
-// two, so they can never be written bare.
+// two, so they can never be written bare. U+FEFF is taken for a byte order
+// mark at the start of a document and would be dropped there.
 func breaksLine(r rune) bool {
-	return r < 0x20 || r == 0x7f || r == '\u0085' || r == '\u2028' || r == '\u2029'
+	return r < 0x20 || r == 0x7f || r == '\u0085' || r == '\u2028' || r == '\u2029' ||
+		r == '\ufeff'
 }
 
 func quote(s string) string {
@@ -527,6 +530,8 @@ func quote(s string) string {
 			b.WriteString(`\t`)
 		case '\u0085':
 			b.WriteString(`\N`)
+		case '\ufeff':
+			b.WriteString(`\uFEFF`)
 		case '\u2028':
 			b.WriteString(`\L`)
 		case '\u2029':
